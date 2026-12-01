@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 太陽系 // UFO 戰術星圖</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#000;
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    color:#d8f3ff;
+  }
+  canvas { display:block; }
+
+  .mono {
+    font-family:"JetBrains Mono","Fira Code","Consolas","SF Mono",monospace;
+  }
+
+  /* 左上角標題 */
+  #title {
+    position:fixed; top:18px; left:22px; color:#b8ecff;
+    font-size:15px; letter-spacing:3px; font-weight:600;
+    text-shadow:0 0 18px rgba(0,225,255,.65);
+    pointer-events:none; user-select:none; z-index:20;
+  }
+  #title .sub {
+    display:flex; align-items:center; gap:8px;
+    font-size:10.5px; letter-spacing:2px; color:#4da6c9; margin-top:4px; font-weight:500;
+  }
+  #title .dot {
+    width:6px; height:6px; border-radius:50%; background:#00f0ff;
+    box-shadow:0 0 8px #00f0ff;
+    animation:pulseDot 2s infinite ease-in-out;
+  }
+
+  /* ============================================================
+     左側 UFO 空間躍遷傳送列表
+     ============================================================ */
+  #warpNav {
+    position:fixed; top:74px; left:22px; z-index:25;
+    width:208px; max-height:calc(100vh - 135px);
+    display:flex; flex-direction:column;
+    background:linear-gradient(175deg, rgba(5, 16, 28, 0.86), rgba(3, 10, 18, 0.92));
+    border:1px solid rgba(0, 229, 255, 0.32);
+    box-shadow:0 0 28px rgba(0, 185, 255, 0.14), inset 0 0 16px rgba(0, 229, 255, 0.05);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    clip-path:polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    user-select:none;
+  }
+  .warpHeader {
+    padding:9px 12px;
+    border-bottom:1px solid rgba(0, 229, 255, 0.22);
+    font-size:10px; letter-spacing:1.8px; color:#00f0ff;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  #warpList {
+    overflow-y:auto; padding:6px;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  #warpList::-webkit-scrollbar { width:3px; }
+  #warpList::-webkit-scrollbar-thumb { background:rgba(0, 229, 255, 0.35); }
+
+  .warpItem {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    width:100%; padding:7px 10px;
+    background:rgba(0, 229, 255, 0.03);
+    border:1px solid transparent;
+    border-left:2px solid rgba(0, 229, 255, 0.25);
+    color:#bceeff; font-family:inherit; font-size:12.5px;
+    cursor:pointer; text-align:left;
+    transition:all .18s ease;
+  }
+  .warpItem.subSat {
+    padding-left:20px; font-size:11.5px; color:#8fd4ee;
+  }
+  .warpItem:hover {
+    background:rgba(0, 229, 255, 0.15);
+    border-color:rgba(0, 229, 255, 0.35);
+    border-left-color:#00f0ff;
+    color:#ffffff;
+    transform:translateX(2px);
+  }
+  .warpItem.active {
+    background:rgba(0, 240, 255, 0.22);
+    border-color:rgba(0, 240, 255, 0.55);
+    border-left:3px solid #38ff9c;
+    color:#ffffff; font-weight:600;
+    box-shadow:0 0 14px rgba(0, 240, 255, 0.22);
+  }
+  .warpLeft {
+    display:flex; align-items:center; gap:7px;
+  }
+  .warpDot {
+    width:7px; height:7px; border-radius:50%; flex-shrink:0;
+  }
+  .warpCode {
+    font-size:9.5px; color:#52a5c7; letter-spacing:.5px;
+  }
+  .warpItem.active .warpCode { color:#38ff9c; }
+
+  #overviewBtn {
+    margin:4px 6px 6px; padding:7px 10px;
+    background:rgba(0, 229, 255, 0.1);
+    border:1px solid rgba(0, 229, 255, 0.36);
+    color:#8ef4ff; font-size:11.5px; letter-spacing:1.2px;
+    font-family:inherit; cursor:pointer; transition:.2s;
+    clip-path:polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  #overviewBtn:hover {
+    background:rgba(0, 229, 255, 0.24); color:#fff;
+  }
+
+  /* 右上角時空控制列 */
+  #chronoBar {
+    position:fixed; top:18px; right:22px; z-index:30;
+    display:flex; align-items:center; gap:14px;
+    padding:9px 15px;
+    background:rgba(6, 18, 30, 0.78);
+    border:1px solid rgba(0, 229, 255, 0.34);
+    box-shadow:0 0 24px rgba(0, 180, 255, 0.14), inset 0 0 14px rgba(0, 229, 255, 0.06);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    user-select:none;
+  }
+
+  #freezeBtn {
+    display:flex; align-items:center; gap:7px;
+    background:rgba(0, 229, 255, 0.12);
+    color:#8ef4ff;
+    border:1px solid rgba(0, 229, 255, 0.45);
+    padding:6px 13px;
+    font-size:12.5px; font-weight:600; letter-spacing:1.5px;
+    font-family:inherit; cursor:pointer;
+    transition:all .2s ease;
+    clip-path:polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  #freezeBtn:hover {
+    background:rgba(0, 229, 255, 0.26);
+    box-shadow:0 0 14px rgba(0, 229, 255, 0.35);
+    color:#ffffff;
+  }
+  #freezeBtn.frozen {
+    background:rgba(255, 168, 38, 0.18);
+    border-color:rgba(255, 180, 50, 0.75);
+    color:#ffd07b;
+    box-shadow:0 0 16px rgba(255, 168, 38, 0.28);
+  }
+  #freezeIcon {
+    display:inline-block; width:8px; height:8px;
+    background:#00f0ff; box-shadow:0 0 8px #00f0ff;
+  }
+  #freezeBtn.frozen #freezeIcon {
+    background:#ffb84d; box-shadow:0 0 8px #ffb84d;
+  }
+
+  .sliderWrap {
+    display:flex; align-items:center; gap:10px;
+    border-left:1px solid rgba(0, 229, 255, 0.22);
+    padding-left:14px;
+  }
+  .sliderWrap label {
+    font-size:11.5px; letter-spacing:1px; color:#6ec4e8; white-space:nowrap;
+  }
+  #speedSlider {
+    -webkit-appearance:none; appearance:none;
+    width:118px; height:4px;
+    background:rgba(0, 229, 255, 0.2);
+    border-radius:2px; outline:none; cursor:pointer;
+  }
+  #speedSlider::-webkit-slider-thumb {
+    -webkit-appearance:none; appearance:none;
+    width:13px; height:13px; border-radius:2px;
+    background:#00f0ff;
+    border:1px solid #ffffff;
+    box-shadow:0 0 10px #00f0ff;
+    cursor:pointer; transition:transform .15s;
+  }
+  #speedSlider::-webkit-slider-thumb:hover { transform:scale(1.18); }
+  #speedSlider::-moz-range-thumb {
+    width:13px; height:13px; border-radius:2px;
+    background:#00f0ff; border:1px solid #ffffff;
+    box-shadow:0 0 10px #00f0ff; cursor:pointer;
+  }
+  #speedVal {
+    min-width:52px; text-align:right;
+    font-size:12.5px; font-weight:700; color:#00f0ff;
+    text-shadow:0 0 8px rgba(0, 240, 255, 0.5);
+  }
+  #speedVal.frozen { color:#ffb84d; text-shadow:0 0 8px rgba(255, 184, 77, 0.5); }
+
+  /* 底部操作提示 */
+  #hint {
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%);
+    color:#8ad8f5; font-size:12px; letter-spacing:1.4px;
+    background:rgba(6, 18, 30, 0.72);
+    border:1px solid rgba(0, 229, 255, 0.28);
+    padding:8px 18px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    pointer-events:none; transition:opacity .4s; white-space:nowrap;
+    clip-path:polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    z-index:20;
+  }
+
+  /* ============================================================
+     右側 UFO 偵察艦全息戰術 UI 面板
+     ============================================================ */
+  #panel {
+    position:fixed; top:74px; right:22px; bottom:22px;
+    width:405px; max-width:calc(100vw - 44px);
+    background:linear-gradient(170deg, rgba(5, 16, 28, 0.90), rgba(3, 10, 18, 0.95));
+    border:1px solid rgba(0, 229, 255, 0.36);
+    box-shadow:0 0 45px rgba(0, 195, 255, 0.16), inset 0 0 28px rgba(0, 229, 255, 0.06);
+    color:#d8f4ff; padding:18px 20px 26px; overflow-y:auto;
+    transform:translateX(calc(100% + 40px));
+    transition:transform .5s cubic-bezier(.19, .88, .28, 1);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    clip-path:polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+    z-index:25;
+  }
+  #panel::before {
+    content:''; position:fixed; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(
+      0deg,
+      rgba(0, 240, 255, 0.025) 0px,
+      rgba(0, 240, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+  }
+  #panel.open { transform:translateX(0); }
+  #panel::-webkit-scrollbar { width:4px; }
+  #panel::-webkit-scrollbar-thumb { background:rgba(0, 229, 255, 0.38); }
+
+  .hudTopBar {
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding-bottom:12px; border-bottom:1px solid rgba(0, 229, 255, 0.22);
+  }
+  .ufoTag {
+    font-size:10.5px; letter-spacing:1.8px; color:#00f0ff;
+    display:flex; align-items:center; gap:6px;
+  }
+  .ufoTag::before {
+    content:'◈'; font-size:12px; color:#00f0ff;
+    text-shadow:0 0 8px #00f0ff;
+  }
+
+  #backBtn {
+    background:rgba(0, 229, 255, 0.1); color:#8ef4ff;
+    border:1px solid rgba(0, 229, 255, 0.42);
+    padding:5px 12px; cursor:pointer;
+    font-size:11.5px; letter-spacing:1px; font-family:inherit;
+    transition:.2s;
+    clip-path:polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  #backBtn:hover {
+    background:rgba(0, 229, 255, 0.25); color:#fff;
+    box-shadow:0 0 12px rgba(0, 229, 255, 0.35);
+  }
+
+  .targetHeader {
+    position:relative;
+    margin-top:14px; padding:12px 14px;
+    background:rgba(0, 229, 255, 0.05);
+    border:1px solid rgba(0, 229, 255, 0.22);
+  }
+  .targetHeader::before, .targetHeader::after {
+    content:''; position:absolute; width:8px; height:8px;
+    border-color:#00f0ff; border-style:solid;
+  }
+  .targetHeader::before { top:-1px; left:-1px; border-width:2px 0 0 2px; }
+  .targetHeader::after  { bottom:-1px; right:-1px; border-width:0 2px 2px 0; }
+
+  .targetMeta {
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:10.5px; letter-spacing:1.8px; color:#55b9dc; margin-bottom:4px;
+  }
+  .scanBadge {
+    color:#38ff9c; font-weight:700;
+    text-shadow:0 0 8px rgba(56, 255, 156, 0.45);
+  }
+  #pName {
+    font-size:27px; font-weight:700; letter-spacing:3px;
+    color:#ffffff;
+    text-shadow:0 0 16px rgba(0, 229, 255, 0.55);
+  }
+  #pEn {
+    font-size:11.5px; letter-spacing:3.5px; color:#66c7eb;
+    text-transform:uppercase; margin-top:2px;
+  }
+
+  .scanLineBar {
+    height:2px; width:100%; background:rgba(0, 229, 255, 0.14);
+    margin-top:10px; overflow:hidden; position:relative;
+  }
+  .scanLineBar span {
+    display:block; height:100%; width:42%;
+    background:linear-gradient(90deg, transparent, #00f0ff, #38ff9c);
+    animation:scanSweep 2.4s infinite ease-in-out;
+  }
+
+  .liveGrid {
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;
+    margin-top:12px;
+  }
+  .liveCell {
+    background:rgba(0, 229, 255, 0.045);
+    border:1px solid rgba(0, 229, 255, 0.18);
+    padding:7px 8px;
+  }
+  .liveCell .lk {
+    display:block; font-size:9.5px; letter-spacing:.8px; color:#57a9ca; margin-bottom:3px;
+  }
+  .liveCell .lv {
+    font-size:11.5px; font-weight:700; color:#9df6ff;
+  }
+
+  .tacticalBox {
+    display:grid; grid-template-columns:1fr 1fr; gap:8px;
+    margin-top:10px;
+  }
+  .tacItem {
+    background:rgba(8, 26, 42, 0.75);
+    border-left:2px solid #00f0ff;
+    padding:7px 10px;
+  }
+  .tacItem.warn { border-left-color:#ffb84d; }
+  .tacItem.safe { border-left-color:#38ff9c; }
+  .tacItem .tk { font-size:10px; color:#69b3d1; letter-spacing:1px; display:block; }
+  .tacItem .tv { font-size:12px; font-weight:600; color:#eaf9ff; margin-top:2px; display:block; }
+
+  .secLabel {
+    margin:14px 0 6px;
+    font-size:10.5px; letter-spacing:2px; color:#4da9ce;
+    display:flex; align-items:center; gap:8px;
+  }
+  .secLabel::after {
+    content:''; flex:1; height:1px;
+    background:linear-gradient(90deg, rgba(0, 229, 255, 0.35), transparent);
+  }
+
+  .stat {
+    display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+    padding:7.5px 6px;
+    border-bottom:1px dashed rgba(0, 229, 255, 0.14);
+    font-size:12.5px; line-height:1.45;
+  }
+  .stat:last-child { border-bottom:none; }
+  .stat .k { color:#6ab4d4; flex:0 0 auto; letter-spacing:.5px; font-size:12px; }
+  .stat .v { color:#e4f7ff; text-align:right; font-weight:500; }
+
+  .ufoNote {
+    margin-top:12px; padding:10px 12px;
+    background:rgba(0, 240, 255, 0.07);
+    border:1px solid rgba(0, 240, 255, 0.28);
+    font-size:12px; line-height:1.6; color:#b7f2ff;
+  }
+  .ufoNote strong {
+    display:block; font-size:10.5px; letter-spacing:1.5px;
+    color:#00f0ff; margin-bottom:4px;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity:1; transform:scale(1); }
+    50% { opacity:.35; transform:scale(.75); }
+  }
+  @keyframes scanSweep {
+    0%   { transform:translateX(-100%); }
+    100% { transform:translateX(260%); }
+  }
+
+  @media (max-width: 720px) {
+    #title { top:12px; left:14px; font-size:13px; }
+    #warpNav { top:58px; left:12px; width:158px; max-height:46vh; }
+    #chronoBar { top:auto; bottom:56px; right:50%; transform:translateX(50%); padding:7px 11px; gap:10px; }
+    #panel { top:14px; right:14px; bottom:14px; width:calc(100vw - 28px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="title">
+  3D 太陽系 // 星域導航
+  <div class="sub mono"><span class="dot"></span>UFO-X9 RECON VESSEL · KEPLER-3D</div>
+</div>
+
+<!-- 左側空間躍遷傳送列表 -->
+<aside id="warpNav">
+  <div class="warpHeader mono">
+    <span>◈ WARP JUMP</span>
+    <span>11 NODES</span>
+  </div>
+  <div id="warpList"></div>
+  <button id="overviewBtn">⌂ 返回全星系總覽</button>
+</aside>
+
+<!-- 右上角時空控制列 -->
+<div id="chronoBar">
+  <button id="freezeBtn" title="快捷鍵：空白鍵 (Space)">
+    <span id="freezeIcon"></span>
+    <span id="freezeText">定格</span>
+  </button>
+  <div class="sliderWrap">
+    <label for="speedSlider">時間速率</label>
+    <input id="speedSlider" type="range" min="0.1" max="5.0" step="0.1" value="1.0">
+    <span id="speedVal" class="mono">1.0x</span>
+  </div>
+</div>
+
+<div id="hint">點擊星體或左側傳送列表躍遷 · 拖曳旋轉 · 滾輪縮放 · 空白鍵定格</div>
+
+<!-- 右側 UFO 偵察艦全息戰術掃描面板 -->
+<div id="panel">
+  <div class="hudTopBar">
+    <span class="ufoTag mono">UFO-X9 // TELEMETRY HUD</span>
+    <button id="backBtn">✕ 解除鎖定</button>
+  </div>
+
+  <div class="targetHeader">
+    <div class="targetMeta mono">
+      <span id="pCode">SOL-00 // TARGET</span>
+      <span class="scanBadge">● LOCKED</span>
+    </div>
+    <h2 id="pName"></h2>
+    <div id="pEn" class="mono"></div>
+    <div class="scanLineBar"><span></span></div>
+  </div>
+
+  <div class="liveGrid mono">
+    <div class="liveCell">
+      <span class="lk">3D 座標 X/Y/Z</span>
+      <span class="lv" id="liveCoord">+00/+00/+00</span>
+    </div>
+    <div class="liveCell">
+      <span class="lk">即時日心距</span>
+      <span class="lv" id="liveDist">0.000 AU</span>
+    </div>
+    <div class="liveCell">
+      <span class="lk">真近點角 ν</span>
+      <span class="lv" id="livePhase">000.0°</span>
+    </div>
+  </div>
+
+  <div class="tacticalBox">
+    <div class="tacItem" id="tacGravBox">
+      <span class="tk">重力井脫離負荷</span>
+      <span class="tv mono" id="tacGrav">1.00 G</span>
+    </div>
+    <div class="tacItem" id="tacEntryBox">
+      <span class="tk">大氣切入 / 護盾等級</span>
+      <span class="tv" id="tacEntry">標準護盾</span>
+    </div>
+  </div>
+
+  <div class="secLabel mono">ORBITAL & PHYSICAL // 真實軌道與物理數據</div>
+  <div id="pData"></div>
+
+  <div class="ufoNote">
+    <strong class="mono">◈ RECON LOG // 偵察艦戰術評估</strong>
+    <span id="pLog"></span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   基本設定
+   ============================================================ */
+const SUN_R = 6;
+const DEG2RAD = Math.PI / 180;
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 8000);
+
+const SOLAR_DIST_BASE  = 285;
+const SOLAR_DIST_MIN   = 75;
+const SOLAR_DIST_MAX   = 780;
+let   solarDist        = SOLAR_DIST_BASE;
+let   solarYaw         = 0.18;
+let   solarPitch       = 0.46;
+let   focusYawOffset   = 0.0;
+let   focusPitchOffset = 0.0;
+
+let isFrozen  = false;
+let timeScale = 1.0;
+
+camera.position.set(0, 135, 250);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+document.body.appendChild(renderer.domElement);
+
+/* ============================================================
+   燈光
+   ============================================================ */
+scene.add(new THREE.AmbientLight(0x3a4a66, 0.72));
+const sunLight = new THREE.PointLight(0xfff4e0, 2.6, 0, 0);
+scene.add(sunLight);
+
+/* ============================================================
+   真實克卜勒 3D 軌道力學求解器
+   ============================================================ */
+function solveKepler(M, e) {
+  let E = M + e * Math.sin(M) * (1.0 + e * Math.cos(M));
+  for (let i = 0; i < 6; i++) {
+    const f = E - e * Math.sin(E) - M;
+    const fp = 1.0 - e * Math.cos(E);
+    E -= f / fp;
+  }
+  return E;
+}
+
+// 由軌道根數與偏近點角 E 計算 3D 黃道座標 (Three.js: X, Y向上, Z)
+function keplerPosition3D(p, E, outVec) {
+  const a = p.semiMajor;
+  const e = p.ecc;
+  const b = a * Math.sqrt(1.0 - e * e);
+
+  // 軌道平面座標（近日點在 +X' 方向）
+  const xOrb = a * (Math.cos(E) - e);
+  const zOrb = b * Math.sin(E);
+
+  const w = p.argPeri * DEG2RAD;
+  const i = p.inc * DEG2RAD;
+  const O = p.ascNode * DEG2RAD;
+
+  const cosW = Math.cos(w), sinW = Math.sin(w);
+  const cosI = Math.cos(i), sinI = Math.sin(i);
+  const cosO = Math.cos(O), sinO = Math.sin(O);
+
+  // 繞軌道法線旋轉 ω (近日點輻角)
+  const x1 = xOrb * cosW - zOrb * sinW;
+  const z1 = xOrb * sinW + zOrb * cosW;
+
+  // 繞升交線傾斜 i (軌道傾角)
+  const y2 = z1 * sinI;
+  const z2 = z1 * cosI;
+
+  // 繞黃道北極旋轉 Ω (升交點黃經)
+  const X = x1 * cosO - z2 * sinO;
+  const Z = x1 * sinO + z2 * cosO;
+  const Y = y2;
+
+  return outVec.set(X, Y, Z);
+}
+
+function getTrueAnomalyDeg(E, e) {
+  const cosV = (Math.cos(E) - e) / (1.0 - e * Math.cos(E));
+  const sinV = (Math.sqrt(1.0 - e * e) * Math.sin(E)) / (1.0 - e * Math.cos(E));
+  const deg = Math.atan2(sinV, cosV) * 180 / Math.PI;
+  return (deg + 360) % 360;
+}
+
+/* ============================================================
+   3D 球面無接縫噪點引擎
+   ============================================================ */
+const PERM = new Uint8Array(512);
+const VALS = new Float32Array(256);
+(function initNoise() {
+  let seed = 133742;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    p[i] = i;
+    VALS[i] = rand();
+  }
+  for (let i = 255; i > 0; i--) {
+    const j = (rand() * (i + 1)) | 0;
+    const t = p[i]; p[i] = p[j]; p[j] = t;
+  }
+  for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+})();
+
+function noise3D(x, y, z) {
+  const X = Math.floor(x) & 255;
+  const Y = Math.floor(y) & 255;
+  const Z = Math.floor(z) & 255;
+  const fx = x - Math.floor(x);
+  const fy = y - Math.floor(y);
+  const fz = z - Math.floor(z);
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const w = fz * fz * (3 - 2 * fz);
+
+  const A  = PERM[X] + Y, AA = PERM[A] + Z, AB = PERM[A + 1] + Z;
+  const B  = PERM[X + 1] + Y, BA = PERM[B] + Z, BB = PERM[B + 1] + Z;
+
+  const x1 = VALS[PERM[AA]]     + u * (VALS[PERM[BA]]     - VALS[PERM[AA]]);
+  const x2 = VALS[PERM[AB]]     + u * (VALS[PERM[BB]]     - VALS[PERM[AB]]);
+  const y1 = x1 + v * (x2 - x1);
+
+  const x3 = VALS[PERM[AA + 1]] + u * (VALS[PERM[BA + 1]] - VALS[PERM[AA + 1]]);
+  const x4 = VALS[PERM[AB + 1]] + u * (VALS[PERM[BB + 1]] - VALS[PERM[AB + 1]]);
+  const y2 = x3 + v * (x4 - x3);
+
+  return y1 + w * (y2 - y1);
+}
+
+function fbm3D(x, y, z, octaves = 4) {
+  let sum = 0, amp = 0.5, freq = 1.0, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * noise3D(x * freq, y * freq, z * freq);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.05;
+  }
+  return sum / norm;
+}
+
+function ridge3D(x, y, z, octaves = 4) {
+  let sum = 0, amp = 0.5, freq = 1.0, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    let n = 1.0 - Math.abs(noise3D(x * freq, y * freq, z * freq) * 2.0 - 1.0);
+    sum += amp * n * n;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.1;
+  }
+  return sum / norm;
+}
+
+function clamp255(v) { return v < 0 ? 0 : (v > 255 ? 255 : v | 0); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(e0, e1, x) {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+function makeCanvasTex(canvas, srgb = true) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 8;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  if (srgb) tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+/* ============================================================
+   真實地球六大洲五大洋地理高度圖光柵化
+   ============================================================ */
+function buildRealEarthGeography(W, H) {
+  const geoCanvas = document.createElement('canvas');
+  geoCanvas.width = W;
+  geoCanvas.height = H;
+  const ctx = geoCanvas.getContext('2d');
+
+  // 海洋底色 = 0
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, W, H);
+
+  // 經緯度轉畫布座標：lon [-180, 180] -> [0, W], lat [90, -90] -> [0, H]
+  const toX = lon => ((lon + 180) / 360) * W;
+  const toY = lat => ((90 - lat) / 180) * H;
+
+  // 六大洲與主要大島真實輪廓多邊形 [lon, lat]
+  const CONTINENTS = [
+    // 1. 北美洲（含阿拉斯加、加拿大、美國本土、墨西哥、中美洲）
+    [
+      [-168,66],[-162,71],[-140,70],[-125,70],[-110,73],[-95,72],[-82,70],[-78,62],
+      [-92,57],[-80,52],[-64,60],[-55,52],[-60,45],[-70,42],[-76,35],[-81,25],
+      [-83,30],[-90,29],[-97,26],[-97,19],[-88,21],[-84,15],[-78,8],[-81,9],
+      [-92,15],[-105,20],[-114,31],[-110,23],[-117,33],[-123,39],[-124,48],
+      [-136,58],[-148,61],[-152,58],[-162,55],[-166,60]
+    ],
+    // 加拿大北極群島（巴芬島 / 維多利亞島 / 埃爾斯米爾島）
+    [[-85,73],[-65,66],[-63,62],[-75,65],[-86,70]],
+    [[-118,73],[-102,72],[-104,69],[-117,70]],
+    [[-88,82],[-65,82],[-74,77],[-88,78]],
+    // 格陵蘭（北美洲）
+    [[-56,60],[-43,60],[-22,70],[-18,77],[-25,82],[-48,83],[-68,77],[-58,72],[-52,65]],
+    // 古巴與伊斯帕尼奧拉島
+    [[-85,22],[-74,20],[-76,19.5],[-84,21.5]],
+    [[-74,19.5],[-68.5,18.5],[-71,18],[-74,18.5]],
+
+    // 2. 南美洲
+    [
+      [-78,9],[-72,12],[-61,10],[-50,1],[-41,-3],[-35,-6],[-38,-13],[-41,-22],
+      [-48,-26],[-53,-33],[-58,-38],[-63,-41],[-66,-47],[-68,-55],[-74,-53],
+      [-75,-45],[-72,-35],[-70,-18],[-76,-14],[-81,-5],[-79,2]
+    ],
+
+    // 3. 歐洲（含伊比利、西歐、中歐、東歐、斯堪地那維亞、巴爾幹、義大利）
+    [
+      [-9,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[9,57],[11,54],[19,55],
+      [24,60],[21,64],[14,68],[5,61],[6,58],[11,59],[13,56],[17,59],[20,64],
+      [28,71],[40,67],[34,64],[44,67],[58,70],[60,55],[52,51],[48,46],[39,45],
+      [34,46],[29,45],[28,41],[24,40],[23,37],[20,39],[14,45],[18,40],[15,38],
+      [12,42],[9,44],[4,43],[0,39],[-5,36]
+    ],
+    // 大不列顛與愛爾蘭
+    [[-5.5,50],[1.5,51.5],[-1.5,55],[-3,58.5],[-5.5,57],[-4.5,52]],
+    [[-10,51.5],[-6,52.5],[-6,55],[-9.5,54.5]],
+    // 冰島
+    [[-24,64],[-14,64.5],[-15,66.5],[-23,66]],
+
+    // 4. 非洲
+    [
+      [-6,35.8],[10,37],[11,33],[20,32],[25,31.5],[32.5,31.2],[34,28],[43,12],
+      [51,11.8],[41,-2],[40,-11],[35,-18],[35,-24],[31,-30],[26,-33.8],[18.5,-34.4],
+      [15,-28],[12,-17],[12,-6],[9,4],[3,6],[-8,4.5],[-13,8.5],[-17.5,14.7],
+      [-16,21],[-13,27],[-9,32]
+    ],
+    // 馬達加斯加
+    [[49,-12],[50.2,-16],[47,-25.2],[44,-25],[44,-19],[47.5,-15]],
+
+    // 5. 亞洲（安那托利亞、阿拉伯半島、印度、中南半島、中國、西伯利亞、堪察加）
+    [
+      [26,40],[36,42],[41,41.5],[49,40],[53,37],[51,46],[60,55],[60,70],[72,72],
+      [85,74],[104,77.5],[120,73],[140,73],[160,70],[178,66],[168,60],[162,56],
+      [156,51],[160,59],[142,59],[136,54],[140,51],[135,44],[131,42.5],[129,35],
+      [126,35],[125,40],[121,40],[118,39],[122,37],[120,35],[122,31],[119,25],
+      [114,22.5],[108,21.5],[109,13],[105,9],[102,13],[100,13.5],[103.5,1.5],
+      [99,8],[98,16],[94,16],[91,22],[87,21.5],[80,13],[77.5,8.2],[73,19],
+      [69,22.5],[67,25],[57,25.5],[55,26.5],[49,29.5],[51,24],[59.5,22.5],
+      [54,17],[44,13],[39,21],[35,28],[35.5,33],[36,36.8],[27,36.8]
+    ],
+    // 日本本州/北海道/九州
+    [[131,33.5],[136,34.5],[140.5,35.5],[141.5,41],[139.5,40],[136.5,37],[131,34.5]],
+    [[140,42],[145,43],[144.5,44.5],[141.5,45.2],[140,43.5]],
+    // 台灣與海南島
+    [[120.2,22.2],[121.8,22.8],[121.9,25.1],[120.3,24.5]],
+    // 斯里蘭卡
+    [[79.8,9.5],[81.8,7.5],[80.5,6.0],[79.7,7.5]],
+    // 蘇門答臘、爪哇、婆羅洲、蘇拉威西、菲律賓、新幾內亞
+    [[95.5,5.5],[104,-2],[105.8,-5.8],[102,-4],[98,1.5]],
+    [[106,-6.2],[114.2,-7.8],[114,-8.6],[106,-7.2]],
+    [[109,1.5],[117,6.8],[118.5,1],[115,-3.8],[110.5,-3.2]],
+    [[119,1],[124.5,1.5],[122.5,-4.5],[119.5,-5]],
+    [[120.5,18.2],[122.5,13.5],[125.5,11],[126,6.5],[122,7],[120.5,14]],
+    [[131,-1.5],[141,-2.8],[150,-10],[147,-9.5],[141,-8.5],[135,-4.5]],
+
+    // 6. 大洋洲（澳洲大陸、塔斯馬尼亞、紐西蘭）
+    [
+      [114,-22],[122,-17],[130,-12],[136,-12],[136,-15],[141,-17],[142.5,-11],
+      [146,-19],[151,-24],[153.5,-28],[150,-37.5],[144,-38.5],[138,-35],[131,-32],
+      [122,-34],[115,-34.2],[113.5,-26]
+    ],
+    [[145,-41],[148,-41.5],[147.5,-43.4],[145.5,-43]],
+    [[174,-35],[178,-37.8],[175,-41.3],[173.5,-39.5]],
+    [[173,-41],[174,-42.5],[169.5,-46.4],[167,-45.5]],
+
+    // 7. 南極洲（橫跨南緯 66°~90°）
+    [
+      [-180,-74],[-150,-75],[-120,-73],[-90,-72],[-64,-64],[-57,-65],[-60,-74],
+      [-35,-77],[-10,-71],[20,-70],[55,-67],[85,-67],[115,-66.5],[145,-67],
+      [170,-71],[180,-75],[180,-90],[-180,-90]
+    ]
+  ];
+
+  // 先用微模糊描邊畫出淺海大陸棚過渡區，再填入清晰陸地核心
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  for (const poly of CONTINENTS) {
+    ctx.beginPath();
+    poly.forEach(([lon, lat], idx) => {
+      const x = toX(lon), y = toY(lat);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+
+    // 大陸棚外暈（值約 110）
+    ctx.strokeStyle = 'rgb(115,115,115)';
+    ctx.lineWidth = W * 0.011;
+    ctx.stroke();
+
+    // 陸地主體（值 255）
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+
+  return ctx.getImageData(0, 0, W, H).data;
+}
+
+/* ============================================================
+   星球高精細貼圖生成器（Diffuse + Bump + Roughness）
+   ============================================================ */
+function buildPlanetMaps(type) {
+  const W = (type === 'earth') ? 1024 : ((type === 'jupiter' || type === 'mars') ? 768 : 512);
+  const H = W >> 1;
+
+  const colCanvas  = document.createElement('canvas');
+  const bumpCanvas = document.createElement('canvas');
+  colCanvas.width  = bumpCanvas.width  = W;
+  colCanvas.height = bumpCanvas.height = H;
+
+  const colCtx  = colCanvas.getContext('2d');
+  const bumpCtx = bumpCanvas.getContext('2d');
+  const colImg  = colCtx.createImageData(W, H);
+  const bumpImg = bumpCtx.createImageData(W, H);
+  const cd = colImg.data;
+  const bd = bumpImg.data;
+
+  let roughCanvas = null, roughCtx = null, roughImg = null, rd = null;
+  let earthMask = null;
+  if (type === 'earth') {
+    roughCanvas = document.createElement('canvas');
+    roughCanvas.width = W; roughCanvas.height = H;
+    roughCtx = roughCanvas.getContext('2d');
+    roughImg = roughCtx.createImageData(W, H);
+    rd = roughImg.data;
+    earthMask = buildRealEarthGeography(W, H);
+  }
+
+  const craters = [];
+  if (type === 'mercury' || type === 'moon' || type === 'mars' || type === 'pluto') {
+    let s = type === 'mercury' ? 101 : (type === 'moon' ? 202 : (type === 'mars' ? 303 : 404));
+    const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const count = type === 'mars' ? 55 : (type === 'pluto' ? 45 : 130);
+    for (let i = 0; i < count; i++) {
+      const th = r() * Math.PI * 2;
+      const ph = Math.acos(r() * 2 - 1);
+      craters.push({
+        x: Math.sin(ph) * Math.cos(th),
+        y: Math.cos(ph),
+        z: Math.sin(ph) * Math.sin(th),
+        rad: (i < 10 ? 0.14 : 0.03) + Math.pow(r(), 2.4) * (type === 'mars' ? 0.16 : 0.24),
+        ray: i < 6 && (type === 'moon' || type === 'mercury')
+      });
+    }
+  }
+
+  for (let py = 0; py < H; py++) {
+    const v = py / (H - 1);
+    const phi = v * Math.PI;
+    const sinPhi = Math.sin(phi);
+    const cosPhi = Math.cos(phi);
+    const lat = Math.abs(cosPhi);
+    const latDeg = 90.0 - v * 180.0;
+
+    for (let px = 0; px < W; px++) {
+      const u = px / W;
+      const lonDeg = u * 360.0 - 180.0;
+      const theta = u * Math.PI * 2;
+      const nx = sinPhi * Math.cos(theta);
+      const ny = cosPhi;
+      const nz = sinPhi * Math.sin(theta);
+
+      const idx = (py * W + px) * 4;
+      let r = 128, g = 128, b = 128, h = 0.5, rough = 0.85;
+
+      if (type === 'sun') {
+        const gran = fbm3D(nx * 14, ny * 14, nz * 14, 4);
+        const macro = fbm3D(nx * 3.5 + 4, ny * 3.5, nz * 3.5, 3);
+        const spotField = fbm3D(nx * 7.5 + 11, ny * 7.5 - 3, nz * 7.5 + 5, 3);
+        const belt = Math.exp(-Math.pow((lat - 0.28) / 0.18, 2));
+        const spot = smoothstep(0.68, 0.77, spotField * (0.45 + 0.65 * belt));
+
+        const temp = clamp255((0.55 + (gran - 0.5) * 0.7 + (macro - 0.5) * 0.45) * 255) / 255;
+        r = lerp(235, 255, temp);
+        g = lerp(120, 238, Math.pow(temp, 1.15));
+        b = lerp(15,  145, Math.pow(temp, 2.2));
+        r = lerp(r, 95, spot * 0.88);
+        g = lerp(g, 35, spot * 0.92);
+        b = lerp(b, 8,  spot * 0.95);
+        h = temp;
+
+      } else if (type === 'mercury') {
+        const base = fbm3D(nx * 4.2, ny * 4.2, nz * 4.2, 5);
+        const fine = fbm3D(nx * 16, ny * 16, nz * 16, 3);
+        let craterH = 0, rayBoost = 0;
+        for (let i = 0; i < craters.length; i++) {
+          const c = craters[i];
+          const d = Math.hypot(nx - c.x, ny - c.y, nz - c.z);
+          if (d < c.rad * 2.4) {
+            const t = d / c.rad;
+            if (t < 1.0) {
+              craterH -= (1.0 - t * t) * 0.45;
+              if (t < 0.22) craterH += (1.0 - t / 0.22) * 0.18;
+            } else if (t < 1.35) {
+              craterH += Math.max(0, 1.0 - Math.abs(t - 1.12) / 0.23) * 0.25;
+            }
+            if (c.ray && t >= 1.0 && t < 2.4) {
+              if (noise3D(nx * 28, ny * 28, nz * 28) > 0.56) {
+                rayBoost += (1.0 - (t - 1.0) / 1.4) * 0.25;
+              }
+            }
+          }
+        }
+        h = 0.5 + (base - 0.5) * 0.45 + (fine - 0.5) * 0.2 + craterH;
+        const tone = 0.34 + h * 0.42 + rayBoost;
+        r = tone * 215; g = tone * 202; b = tone * 188;
+
+      } else if (type === 'venus') {
+        const swirl = fbm3D(nx * 3.2, ny * 3.2, nz * 3.2, 4);
+        const chevron = Math.sin(theta * 2.0 + Math.pow(lat, 1.35) * 5.2 + (swirl - 0.5) * 3.2);
+        const fine = fbm3D(nx * 9.0 + swirl, ny * 6.0, nz * 9.0, 4);
+        const band = 0.5 + 0.32 * chevron + (fine - 0.5) * 0.35;
+        r = lerp(196, 246, band); g = lerp(142, 208, band); b = lerp(72, 132, band);
+        h = 0.45 + band * 0.15;
+
+      } else if (type === 'earth') {
+        // 真實六大洲五大洋光柵遮罩 + 自然海岸線微噪點擾動
+        const maskVal = earthMask[idx] / 255.0;
+        const coastDetail = (fbm3D(nx * 14, ny * 14, nz * 14, 4) - 0.5) * 0.22;
+        const landSignal = maskVal + coastDetail;
+
+        if (landSignal < 0.52) {
+          // 五大洋：深海盆地到近岸大陸棚淺藍漸層
+          const shelf = smoothstep(0.18, 0.52, landSignal);
+          const bathy = fbm3D(nx * 5.0, ny * 5.0, nz * 5.0, 3);
+          r = lerp(8,  26,  shelf) + (bathy - 0.5) * 8;
+          g = lerp(36, 128, shelf) + (bathy - 0.5) * 14;
+          b = lerp(108, 195, shelf) + (bathy - 0.5) * 16;
+          h = 0.22 + shelf * 0.05;
+          rough = 0.20;
+
+          // 北冰洋與南極海浮冰
+          if (latDeg > 77 || latDeg < -67) {
+            const packIce = smoothstep(0.45, 0.65, fbm3D(nx * 9, ny * 9, nz * 9, 3));
+            r = lerp(r, 238, packIce * 0.85);
+            g = lerp(g, 246, packIce * 0.85);
+            b = lerp(b, 255, packIce * 0.85);
+            rough = lerp(rough, 0.6, packIce);
+          }
+        } else {
+          // 六大洲真實地形與自然帶
+          const relief = fbm3D(nx * 6.5, ny * 6.5, nz * 6.5, 4);
+          const ridge  = ridge3D(nx * 12.0, ny * 12.0, nz * 12.0, 4);
+          const veg    = fbm3D(nx * 5.0 + 4, ny * 5.0, nz * 5.0 - 2, 3);
+
+          // 基礎溫帶/熱帶森林綠
+          let lr = lerp(38, 82, veg);
+          let lg = lerp(108, 146, veg);
+          let lb = lerp(44, 58, veg);
+
+          // 真實地理沙漠區（撒哈拉、阿拉伯、中亞戈壁、澳洲內陸、美國西南、阿塔卡馬）
+          const sahara  = Math.exp(-Math.pow((lonDeg - 16) / 34, 2) - Math.pow((latDeg - 23) / 11, 2));
+          const arabia  = Math.exp(-Math.pow((lonDeg - 46) / 14, 2) - Math.pow((latDeg - 23) / 9, 2));
+          const gobi    = Math.exp(-Math.pow((lonDeg - 96) / 22, 2) - Math.pow((latDeg - 41) / 8, 2));
+          const ausOut  = Math.exp(-Math.pow((lonDeg - 133) / 14, 2) - Math.pow((latDeg + 25) / 8, 2));
+          const swUsa   = Math.exp(-Math.pow((lonDeg + 112) / 10, 2) - Math.pow((latDeg - 31) / 8, 2));
+          const desert  = Math.min(1.0, (sahara + arabia + gobi * 0.85 + ausOut + swUsa * 0.8) * (0.75 + 0.4 * (1 - veg)));
+
+          lr = lerp(lr, 212, desert * 0.9);
+          lg = lerp(lg, 180, desert * 0.9);
+          lb = lerp(lb, 118, desert * 0.9);
+
+          // 真實大型山脈隆起（喜馬拉雅/青藏高原、安地斯山脈、洛磯山脈）
+          const himalaya = Math.exp(-Math.pow((lonDeg - 86) / 16, 2) - Math.pow((latDeg - 33) / 7, 2));
+          const andes    = Math.exp(-Math.pow((lonDeg + 70) / 5, 2) - Math.pow((latDeg + 20) / 24, 2));
+          const rockies  = Math.exp(-Math.pow((lonDeg + 113) / 9, 2) - Math.pow((latDeg - 46) / 16, 2));
+          const majorMt  = Math.min(1.0, himalaya * 1.2 + andes * 0.95 + rockies * 0.8);
+
+          const mtn = smoothstep(0.28, 0.68, relief * 0.5 + ridge * 0.45 + majorMt * 0.55);
+          lr = lerp(lr, 126, mtn * 0.72);
+          lg = lerp(lg, 116, mtn * 0.72);
+          lb = lerp(lb, 105, mtn * 0.72);
+
+          // 高山雪線
+          const snow = smoothstep(0.62, 0.85, majorMt * 0.65 + ridge * 0.35 + (lat / 90) * 0.15);
+          lr = lerp(lr, 246, snow);
+          lg = lerp(lg, 249, snow);
+          lb = lerp(lb, 254, snow);
+
+          // 南極洲與格陵蘭冰蓋覆蓋
+          const isAntarctica = latDeg < -63.5;
+          const isGreenland  = (lonDeg > -70 && lonDeg < -16 && latDeg > 60 && latDeg < 84);
+          if (isAntarctica || isGreenland) {
+            lr = 244; lg = 248; lb = 254;
+            rough = 0.52;
+          } else {
+            rough = 0.88;
+          }
+
+          r = lr; g = lg; b = lb;
+          h = 0.34 + relief * 0.32 + ridge * 0.24 + majorMt * 0.22;
+        }
+
+      } else if (type === 'mars') {
+        const n1 = fbm3D(nx * 3.1 + 3.2, ny * 3.1, nz * 3.1 - 1.4, 5);
+        const n2 = fbm3D(nx * 11, ny * 11, nz * 11, 3);
+        const darkRegion = smoothstep(0.46, 0.62, fbm3D(nx * 2.4 - 1.5, ny * 2.4 + 0.5, nz * 2.4, 4));
+
+        r = lerp(212, 115, darkRegion * 0.78) + (n2 - 0.5) * 28;
+        g = lerp(96,  52,  darkRegion * 0.78) + (n2 - 0.5) * 16;
+        b = lerp(48,  34,  darkRegion * 0.78) + (n2 - 0.5) * 10;
+        h = 0.5 + (n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.12;
+
+        const canyonWarp = (fbm3D(nx * 6, ny * 6, nz * 6, 3) - 0.5) * 0.08;
+        if (u > 0.18 && u < 0.52 && Math.abs(ny + 0.08 + canyonWarp) < 0.032) {
+          const dCanyon = 1.0 - Math.abs(ny + 0.08 + canyonWarp) / 0.032;
+          const taper = smoothstep(0.18, 0.25, u) * (1.0 - smoothstep(0.45, 0.52, u));
+          const cut = dCanyon * taper;
+          r = lerp(r, 72, cut * 0.85); g = lerp(g, 28, cut * 0.85); b = lerp(b, 18, cut * 0.85);
+          h -= cut * 0.38;
+        }
+
+        const od = Math.hypot(nx + 0.35, ny - 0.30, nz - 0.88);
+        if (od < 0.22) {
+          const mt = 1.0 - od / 0.22;
+          h += mt * 0.42;
+          r = lerp(r, 178, mt * 0.5); g = lerp(g, 84, mt * 0.5);
+          if (od < 0.045) {
+            h -= (1.0 - od / 0.045) * 0.22;
+            r *= 0.72; g *= 0.72;
+          }
+        }
+
+        for (let i = 0; i < craters.length; i++) {
+          const c = craters[i];
+          const d = Math.hypot(nx - c.x, ny - c.y, nz - c.z);
+          if (d < c.rad * 1.3) {
+            const t = d / c.rad;
+            if (t < 1.0) h -= (1.0 - t * t) * 0.22;
+            else h += (1.0 - (t - 1.0) / 0.3) * 0.1;
+          }
+        }
+
+        const capEdge = 0.87 + (n2 - 0.5) * 0.04;
+        if (lat > capEdge) {
+          const t = smoothstep(capEdge, capEdge + 0.03, lat);
+          r = lerp(r, 248, t); g = lerp(g, 244, t); b = lerp(b, 240, t);
+          h += t * 0.12;
+        }
+
+      } else if (type === 'jupiter') {
+        const turb = fbm3D(nx * 5.0, ny * 9.0, nz * 5.0, 4);
+        const fine = fbm3D(nx * 14.0 + turb * 1.6, ny * 18.0, nz * 14.0, 3);
+        const yLat = ny + (turb - 0.5) * 0.075 + (fine - 0.5) * 0.025;
+
+        const band1 = Math.sin(yLat * 24.0);
+        const band2 = Math.cos(yLat * 11.5 + 0.6);
+        const mixT = clamp255((0.5 + band1 * 0.34 + band2 * 0.22 + (fine - 0.5) * 0.22) * 255) / 255;
+
+        r = lerp(164, 242, mixT); g = lerp(108, 224, mixT); b = lerp(68, 192, mixT);
+
+        const eq = Math.exp(-Math.pow(ny / 0.18, 2));
+        r = lerp(r, 218, eq * 0.35); g = lerp(g, 156, eq * 0.35); b = lerp(b, 92, eq * 0.35);
+
+        const grsLat = -0.36, grsLon = 1.15;
+        let dLon = theta - grsLon;
+        if (dLon > Math.PI) dLon -= Math.PI * 2;
+        if (dLon < -Math.PI) dLon += Math.PI * 2;
+        const ex = dLon / 0.34, ey = (ny - grsLat) / 0.135;
+        const ed = Math.hypot(ex, ey);
+
+        if (ed < 1.25) {
+          const rim = smoothstep(0.85, 1.05, ed) * (1.0 - smoothstep(1.05, 1.25, ed));
+          r = lerp(r, 246, rim * 0.75); g = lerp(g, 236, rim * 0.75); b = lerp(b, 220, rim * 0.75);
+          if (ed < 1.0) {
+            const angle = Math.atan2(ey, ex) + (1.0 - ed) * 4.5;
+            const swirl = 0.5 + 0.5 * Math.sin(angle * 2.0 + ed * 10.0);
+            const core = 1.0 - ed * ed;
+            r = lerp(r, lerp(188, 224, swirl), core * 0.94);
+            g = lerp(g, lerp(64,  102, swirl), core * 0.94);
+            b = lerp(b, lerp(42,  66,  swirl), core * 0.94);
+          }
+        }
+        h = 0.5 + band1 * 0.04;
+
+      } else if (type === 'saturn') {
+        const turb = fbm3D(nx * 4.0, ny * 8.0, nz * 4.0, 3);
+        const yLat = ny + (turb - 0.5) * 0.025;
+        const b1 = Math.sin(yLat * 28.0);
+        const b2 = Math.cos(yLat * 13.0);
+        const t = clamp255((0.52 + b1 * 0.25 + b2 * 0.22 + (turb - 0.5) * 0.14) * 255) / 255;
+
+        r = lerp(196, 242, t); g = lerp(168, 224, t); b = lerp(114, 174, t);
+        const polarTint = smoothstep(0.72, 0.98, lat);
+        r = lerp(r, 152, polarTint * 0.45); g = lerp(g, 164, polarTint * 0.45); b = lerp(b, 168, polarTint * 0.45);
+        h = 0.5;
+
+      } else if (type === 'uranus') {
+        const n = fbm3D(nx * 3.5, ny * 6.0, nz * 3.5, 3);
+        const band = 0.5 + 0.18 * Math.cos(ny * 10.0) + (n - 0.5) * 0.14;
+        const polar = smoothstep(0.55, 1.0, lat) * 0.22;
+        r = lerp(128, 178, band + polar); g = lerp(212, 238, band + polar); b = lerp(224, 246, band + polar);
+        h = 0.5;
+
+      } else if (type === 'neptune') {
+        const turb = fbm3D(nx * 4.5, ny * 7.5, nz * 4.5, 4);
+        const band = 0.5 + 0.28 * Math.sin(ny * 15.0 + (turb - 0.5) * 1.4);
+        r = lerp(34, 68, band); g = lerp(74, 132, band); b = lerp(188, 238, band);
+
+        let dLon = theta - 2.1;
+        if (dLon > Math.PI) dLon -= Math.PI * 2;
+        if (dLon < -Math.PI) dLon += Math.PI * 2;
+        const ed = Math.hypot(dLon / 0.26, (ny + 0.26) / 0.12);
+        if (ed < 1.0) {
+          const spot = 1.0 - ed * ed;
+          r = lerp(r, 18, spot * 0.85); g = lerp(g, 38, spot * 0.85); b = lerp(b, 118, spot * 0.85);
+        }
+
+        const streak = fbm3D(nx * 3.0, ny * 26.0, nz * 3.0, 3);
+        if (streak > 0.67 && lat < 0.72) {
+          const st = smoothstep(0.67, 0.78, streak);
+          r = lerp(r, 225, st * 0.85); g = lerp(g, 240, st * 0.85); b = lerp(b, 255, st * 0.85);
+        }
+        h = 0.5;
+
+      } else if (type === 'pluto') {
+        // 冥王星：暗褐托林地貌 + 標誌性心形氮冰冰原（湯博區 / 史波尼克平原）
+        const terrain = fbm3D(nx * 4.2, ny * 4.2, nz * 4.2, 5);
+        const darkBand = smoothstep(0.42, 0.64, fbm3D(nx * 2.6 + 2.1, ny * 2.6, nz * 2.6 - 1.3, 4));
+        r = lerp(212, 118, darkBand * 0.78) + (terrain - 0.5) * 26;
+        g = lerp(186, 86,  darkBand * 0.78) + (terrain - 0.5) * 22;
+        b = lerp(156, 68,  darkBand * 0.78) + (terrain - 0.5) * 18;
+        h = 0.5 + (terrain - 0.5) * 0.35;
+
+        // 心形湯博區（Heart-shaped Tombaugh Regio）數學曲線判別
+        let dLon = theta - 1.45;
+        if (dLon > Math.PI) dLon -= Math.PI * 2;
+        if (dLon < -Math.PI) dLon += Math.PI * 2;
+        const hx = dLon * 2.35;
+        const hy = (ny + 0.08) * 2.75;
+        const heartVal = Math.pow(hx * hx + hy * hy - 0.55, 3) - hx * hx * Math.pow(hy, 3) * 1.4;
+        if (heartVal < 0.04) {
+          const heartMask = smoothstep(0.04, -0.05, heartVal);
+          r = lerp(r, 246, heartMask * 0.94);
+          g = lerp(g, 238, heartMask * 0.94);
+          b = lerp(b, 225, heartMask * 0.94);
+          h = lerp(h, 0.42, heartMask);
+        }
+
+      } else if (type === 'moon') {
+        const highlands = fbm3D(nx * 3.8, ny * 3.8, nz * 3.8, 5);
+        const fine = fbm3D(nx * 18, ny * 18, nz * 18, 3);
+        const mariaNoise = fbm3D(nx * 2.2 + 0.8, ny * 2.2 - 0.4, nz * 2.2 + 1.1, 4);
+        const nearSide = smoothstep(-0.3, 0.7, nz);
+        const maria = smoothstep(0.48, 0.60, mariaNoise * (0.55 + 0.55 * nearSide));
+
+        let craterH = 0, rayBoost = 0;
+        for (let i = 0; i < craters.length; i++) {
+          const c = craters[i];
+          const d = Math.hypot(nx - c.x, ny - c.y, nz - c.z);
+          if (d < c.rad * 2.6) {
+            const t = d / c.rad;
+            if (t < 1.0) {
+              craterH -= (1.0 - t * t) * 0.42;
+              if (t < 0.2) craterH += (1.0 - t / 0.2) * 0.16;
+            } else if (t < 1.32) {
+              craterH += (1.0 - Math.abs(t - 1.12) / 0.20) * 0.22;
+            }
+            if (c.ray && t >= 1.0 && t < 2.6) {
+              if (noise3D(nx * 32, ny * 32, nz * 32) > 0.54) {
+                rayBoost += (1.0 - (t - 1.0) / 1.6) * 0.28;
+              }
+            }
+          }
+        }
+
+        h = 0.5 + (highlands - 0.5) * 0.35 + (fine - 0.5) * 0.18 + craterH * (1.0 - maria * 0.45);
+        let lum = lerp(0.68, 0.34, maria) + (fine - 0.5) * 0.14 + craterH * 0.24 + rayBoost;
+        lum = Math.max(0.18, Math.min(0.96, lum));
+        r = lum * 238; g = lum * 236; b = lum * 232;
+      }
+
+      cd[idx]     = clamp255(r);
+      cd[idx + 1] = clamp255(g);
+      cd[idx + 2] = clamp255(b);
+      cd[idx + 3] = 255;
+
+      const bh = clamp255(h * 255);
+      bd[idx] = bd[idx + 1] = bd[idx + 2] = bh;
+      bd[idx + 3] = 255;
+
+      if (rd) {
+        const rv = clamp255(rough * 255);
+        rd[idx] = rd[idx + 1] = rd[idx + 2] = rv;
+        rd[idx + 3] = 255;
+      }
+    }
+  }
+
+  colCtx.putImageData(colImg, 0, 0);
+  bumpCtx.putImageData(bumpImg, 0, 0);
+  if (roughCtx) roughCtx.putImageData(roughImg, 0, 0);
+
+  return {
+    map: makeCanvasTex(colCanvas, true),
+    bumpMap: makeCanvasTex(bumpCanvas, false),
+    roughnessMap: roughCanvas ? makeCanvasTex(roughCanvas, false) : null
+  };
+}
+
+function buildEarthCloudTexture() {
+  const W = 768, H = 384;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const d = img.data;
+
+  for (let py = 0; py < H; py++) {
+    const phi = (py / (H - 1)) * Math.PI;
+    const sinPhi = Math.sin(phi), cosPhi = Math.cos(phi);
+    for (let px = 0; px < W; px++) {
+      const theta = (px / W) * Math.PI * 2;
+      const nx = sinPhi * Math.cos(theta);
+      const ny = cosPhi;
+      const nz = sinPhi * Math.sin(theta);
+
+      const w1 = fbm3D(nx * 3.0, ny * 3.0, nz * 3.0, 3) - 0.5;
+      const w2 = fbm3D(nx * 3.0 + 5, ny * 3.0, nz * 3.0 - 3, 3) - 0.5;
+      const cloud = fbm3D(nx * 4.8 + w1 * 1.4, ny * 6.5, nz * 4.8 + w2 * 1.4, 5);
+      const alpha = smoothstep(0.52, 0.76, cloud);
+
+      const idx = (py * W + px) * 4;
+      d[idx] = 252; d[idx + 1] = 254; d[idx + 2] = 255;
+      d[idx + 3] = clamp255(alpha * 215);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return makeCanvasTex(c, true);
+}
+
+function makeSaturnRingTexture() {
+  const w = 1024, h = 8;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+
+  for (let x = 0; x < w; x++) {
+    const t = x / (w - 1);
+    let a = 0, r = 225, g = 205, b = 165;
+    if (t < 0.16) {
+      a = smoothstep(0.0, 0.05, t) * 0.32 * (0.8 + 0.2 * Math.sin(x * 0.6));
+      r = 165; g = 152; b = 132;
+    } else if (t < 0.58) {
+      const wave = 0.82 + 0.12 * Math.sin(x * 0.35) + 0.06 * Math.sin(x * 1.4);
+      a = 0.92 * wave;
+      r = 238; g = 218; b = 178;
+    } else if (t < 0.635) {
+      a = 0.06;
+    } else if (t < 0.96) {
+      const wave = 0.85 + 0.15 * Math.sin(x * 0.55);
+      a = 0.68 * wave;
+      r = 215; g = 198; b = 164;
+      if (t > 0.86 && t < 0.875) a = 0.08;
+    } else {
+      a = (t > 0.982 && t < 0.994) ? 0.45 : 0.0;
+    }
+    ctx.fillStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+    ctx.fillRect(x, 0, 1, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function makeUranusRingTexture() {
+  const w = 256, h = 4;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  for (let x = 0; x < w; x++) {
+    const t = x / (w - 1);
+    const ring1 = Math.exp(-Math.pow((t - 0.35) / 0.04, 2)) * 0.28;
+    const ring2 = Math.exp(-Math.pow((t - 0.68) / 0.03, 2)) * 0.35;
+    const ring3 = Math.exp(-Math.pow((t - 0.92) / 0.025, 2)) * 0.55;
+    ctx.fillStyle = `rgba(175,218,232,${(ring1 + ring2 + ring3).toFixed(3)})`;
+    ctx.fillRect(x, 0, 1, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function createAtmosphereMesh(radius, hexColor, intensity = 1.0) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(hexColor) },
+      uIntensity: { value: intensity }
+    },
+    vertexShader: `
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(-vWorldPos);
+        float viewDot = dot(-N, V);
+        float rim = smoothstep(0.0, 0.44, viewDot) * (1.0 - smoothstep(0.30, 0.74, viewDot));
+        float sunSide = smoothstep(-0.32, 0.48, dot(N, L));
+        float alpha = rim * (0.18 + 0.82 * sunSide) * uIntensity;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    side: THREE.BackSide,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false
+  });
+  return new THREE.Mesh(new THREE.SphereGeometry(radius * 1.068, 48, 48), mat);
+}
+
+function makeGlowTexture() {
+  const s = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+  g.addColorStop(0,    'rgba(255,245,190,1)');
+  g.addColorStop(0.16, 'rgba(255,195,80,0.68)');
+  g.addColorStop(0.42, 'rgba(255,130,25,0.22)');
+  g.addColorStop(1,    'rgba(255,90,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  return new THREE.CanvasTexture(c);
+}
+
+/* ============================================================
+   星空背景
+   ============================================================ */
+(function createStars() {
+  const N = 5000;
+  const pos = new Float32Array(N * 3);
+  const col = new Float32Array(N * 3);
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < N; i++) {
+    const r     = 750 + Math.random() * 1800;
+    const theta = Math.random() * Math.PI * 2;
+    const phi   = Math.acos(Math.random() * 2 - 1);
+    pos[i*3]     = r * Math.sin(phi) * Math.cos(theta);
+    pos[i*3 + 1] = r * Math.cos(phi);
+    pos[i*3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+    const hue = Math.random() > 0.2 ? (0.55 + Math.random() * 0.12) : (0.08 + Math.random() * 0.06);
+    tmp.setHSL(hue, Math.random() * 0.35, 0.72 + Math.random() * 0.28);
+    col[i*3] = tmp.r; col[i*3 + 1] = tmp.g; col[i*3 + 2] = tmp.b;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(col, 3));
+
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 2.3, vertexColors: true, sizeAttenuation: true,
+    transparent: true, opacity: 0.92, depthWrite: false
+  })));
+})();
+
+/* ============================================================
+   太陽
+   ============================================================ */
+const sunMaps = buildPlanetMaps('sun');
+const sunMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(SUN_R, 64, 64),
+  new THREE.MeshBasicMaterial({ map: sunMaps.map })
+);
+scene.add(sunMesh);
+
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: makeGlowTexture(),
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  transparent: true
+}));
+glow.scale.set(SUN_R * 8.2, SUN_R * 8.2, 1);
+scene.add(glow);
+
+/* ============================================================
+   UFO 戰術資料庫（含真實克卜勒軌道參數 + 冥王星）
+   ============================================================ */
+const SUN_BODY = {
+  isSun: true,
+  code: 'SOL-00', fullCode: 'SOL-00 // G2V-STAR',
+  name: '太陽', en: 'The Sun', badgeColor: '#ffb833',
+  radius: SUN_R, realAU: 0,
+  gravLoad: '27.94 G [極限禁區]', gravLevel: 'warn',
+  entrySpec: '日冕高能電漿 · 禁入', entryLevel: 'warn',
+  reconLog: '位於太陽系質心焦點。檢測到極端核融合輻射與強烈磁暴活動，艦體熱護盾無法承受日冕以下距離，建議維持安全軌道遠距觀測。',
+  stats: [
+    ['星體直徑',    '1,392,000 km（地球 109 倍）'],
+    ['總質量',      '1.989 × 10³⁰ kg（佔全星系 99.86%）'],
+    ['光球層溫度',  '約 5,500 °C'],
+    ['核心溫度',    '約 1,500 萬 °C'],
+    ['表面重力',    '274 m/s²（27.94 G）'],
+    ['自轉週期',    '約 25 地球日（赤道帶）'],
+    ['光譜成分',    '氫 73%、氦 25%、重元素 2%'],
+    ['恆星年齡',    '約 46 億年'],
+  ]
+};
+
+const MOON_BODY = {
+  isMoon: true, isSub: true,
+  code: 'SOL-03A', fullCode: 'SOL-03A // LUNA-SAT',
+  name: '月球', en: 'The Moon', badgeColor: '#cbd5e1',
+  radius: 0.34, orbit: 3.35, speed: 1.85,
+  gravLoad: '0.165 G [低重力]', gravLevel: 'safe',
+  entrySpec: '真空無大氣 · 無阻力', entryLevel: 'safe',
+  reconLog: '繞行 SOL-03 地球的天然衛星，軌道傾角 5.14° 且呈潮汐鎖定。背面無大氣阻力且遮蔽地球無線電干擾，適合作為隱形前哨基地。',
+  stats: [
+    ['星體直徑',    '3,474 km（地球 0.27 倍）'],
+    ['總質量',      '7.35 × 10²² kg（地球 1.23%）'],
+    ['表面重力',    '1.62 m/s²（0.165 G）'],
+    ['軌道偏心率',  '0.0549（近圓橢圓）'],
+    ['軌道傾角',    '5.14°（相對黃道面）'],
+    ['自轉/公轉',   '27.32 地球日（潮汐鎖定）'],
+    ['平均距地',    '384,400 km'],
+    ['地貌特徵',    '玄武岩月海與第谷放射狀撞擊坑'],
+  ]
+};
+
+// 真實克卜勒軌道根數：ecc(離心率), inc(軌道傾角°), ascNode(升交點黃經°), argPeri(近日點輻角°), periodYears(真實公轉年)
+const PLANET_DATA = [
+  {
+    id:'mercury', code:'SOL-01', fullCode:'SOL-01 // ROCK-WORLD', name:'水星', en:'Mercury', badgeColor:'#b5a392',
+    radius:0.60, semiMajor:16.5, realAU:0.387, ecc:0.2056, inc:7.00, ascNode:48.3, argPeri:29.1,
+    periodYears:0.2408, rot:0.45, tilt:0.03 * DEG2RAD,
+    bumpScale:0.045, rough:0.92,
+    gravLoad:'0.38 G [低負荷]', gravLevel:'safe',
+    entrySpec:'無大氣 · 強太陽輻射', entryLevel:'warn',
+    reconLog:'八大行星中軌道偏心率最高（0.2056）且傾角最大（7.0°），近日點時公轉速度顯著加快。無大氣層緩衝，建議於晨昏線陰影帶著陸。',
+    stats:[
+      ['半長軸 / 偏心率', '0.387 AU / e = 0.2056'],
+      ['軌道傾角',        '7.00°（相對黃道面）'],
+      ['公轉週期',        '87.97 地球日（0.241 年）'],
+      ['自轉週期',        '58.65 地球日（3:2 自轉軌道共振）'],
+      ['星體直徑',        '4,879 km（地球 0.38 倍）'],
+      ['表面重力',        '3.70 m/s²（0.38 G）'],
+      ['表面溫差',        '−173 °C ~ 427 °C'],
+      ['大氣組成',        '極稀薄氦、鈉、氧（近真空）'],
+    ]
+  },
+  {
+    id:'venus', code:'SOL-02', fullCode:'SOL-02 // TOXIC-GREENHOUSE', name:'金星', en:'Venus', badgeColor:'#f0c97d',
+    radius:1.15, semiMajor:23.0, realAU:0.723, ecc:0.0068, inc:3.39, ascNode:76.7, argPeri:54.9,
+    periodYears:0.6152, rot:-0.15, tilt:177.4 * DEG2RAD,
+    bumpScale:0.012, rough:0.78, atmo:'#ffcf78', atmoInt:0.85,
+    gravLoad:'0.90 G [標準負荷]', gravLevel:'safe',
+    entrySpec:'92 atm 硫酸雲 · 高腐蝕', entryLevel:'warn',
+    reconLog:'軌道幾乎為正圓（e = 0.0068），但自轉軸傾角達 177.4° 呈逆向自轉。濃厚硫酸雲層造成失控溫室效應，僅建議於高空雲頂進行浮空掃描。',
+    stats:[
+      ['半長軸 / 偏心率', '0.723 AU / e = 0.0068（近正圓）'],
+      ['軌道傾角',        '3.39°（相對黃道面）'],
+      ['公轉週期',        '224.70 地球日（0.615 年）'],
+      ['自轉週期',        '243.02 地球日（逆向自轉）'],
+      ['星體直徑',        '12,104 km（地球 0.95 倍）'],
+      ['表面重力',        '8.87 m/s²（0.90 G）'],
+      ['表面溫度',        '約 462 °C（全星系最高）'],
+      ['大氣壓強',        '92 bar（二氧化碳 96.5%）'],
+    ]
+  },
+  {
+    id:'earth', code:'SOL-03', fullCode:'SOL-03 // CLASS-M HABITABLE', name:'地球', en:'Earth', badgeColor:'#3b9eff',
+    radius:1.28, semiMajor:31.0, realAU:1.000, ecc:0.0167, inc:0.00, ascNode:0.0, argPeri:102.9,
+    periodYears:1.0000, rot:1.0, tilt:23.44 * DEG2RAD,
+    bumpScale:0.038, rough:0.85, clouds:true, moon:true, atmo:'#58a6ff', atmoInt:1.05,
+    gravLoad:'1.00 G [基準重力]', gravLevel:'safe',
+    entrySpec:'氮氧大氣 · 智慧文明訊號', entryLevel:'safe',
+    reconLog:'黃道面基準行星（傾角 0.00°）。地表清晰分布六大洲（亞、歐、非、北美、南美、大洋洲）與五大洋，檢測到密集碳基生物圈與智慧文明無線電輻射。',
+    stats:[
+      ['半長軸 / 偏心率', '1.000 AU / e = 0.0167'],
+      ['軌道傾角',        '0.00°（太陽系黃道基準面）'],
+      ['公轉週期',        '365.256 地球日（1.00 年）'],
+      ['自轉週期',        '23 小時 56 分（軸傾 23.44°）'],
+      ['星體直徑',        '12,742 km（基準參數）'],
+      ['表面重力',        '9.81 m/s²（1.00 G）'],
+      ['海陸分布',        '五大洋 71% · 六大洲及島嶼 29%'],
+      ['大氣組成',        '氮 78%、氧 21%、氬 0.9%'],
+    ]
+  },
+  {
+    id:'mars', code:'SOL-04', fullCode:'SOL-04 // ARID-FRONTIER', name:'火星', en:'Mars', badgeColor:'#e06338',
+    radius:0.88, semiMajor:40.5, realAU:1.524, ecc:0.0934, inc:1.85, ascNode:49.6, argPeri:286.5,
+    periodYears:1.8808, rot:0.95, tilt:25.19 * DEG2RAD,
+    bumpScale:0.05, rough:0.9, atmo:'#ff8559', atmoInt:0.55,
+    gravLoad:'0.38 G [低負荷]', gravLevel:'safe',
+    entrySpec:'稀薄 CO₂ · 偶發沙塵暴', entryLevel:'safe',
+    reconLog:'明顯橢圓軌道（e = 0.0934）導致季節冷暖差異顯著。掃描到奧林帕斯山、水手號峽谷與白色極地冰冠，軌道與地表有多台 SOL-03 探測器活動中。',
+    stats:[
+      ['半長軸 / 偏心率', '1.524 AU / e = 0.0934'],
+      ['軌道傾角',        '1.85°（相對黃道面）'],
+      ['公轉週期',        '686.98 地球日（1.88 年）'],
+      ['自轉週期',        '24 小時 37 分（軸傾 25.19°）'],
+      ['星體直徑',        '6,779 km（地球 0.53 倍）'],
+      ['表面重力',        '3.71 m/s²（0.38 G）'],
+      ['表面溫差',        '−143 °C ~ 35 °C'],
+      ['大氣壓強',        '0.006 bar（二氧化碳 95%）'],
+    ]
+  },
+  {
+    id:'jupiter', code:'SOL-05', fullCode:'SOL-05 // GAS-GIANT', name:'木星', en:'Jupiter', badgeColor:'#e0b07b',
+    radius:3.25, semiMajor:56.5, realAU:5.204, ecc:0.0489, inc:1.30, ascNode:100.5, argPeri:273.8,
+    periodYears:11.862, rot:2.1, tilt:3.13 * DEG2RAD,
+    oblate:0.935, bumpScale:0.008, rough:0.82,
+    gravLoad:'2.53 G [強引力井]', gravLevel:'warn',
+    entrySpec:'無固體表面 · 強輻射帶', entryLevel:'warn',
+    reconLog:'太陽系質量最大行星，強大引力主導小行星帶軌道共振。高速自轉使兩極扁平，南半球「大紅斑」反氣旋風暴持續肆虐，周圍伴隨致命輻射帶。',
+    stats:[
+      ['半長軸 / 偏心率', '5.204 AU / e = 0.0489'],
+      ['軌道傾角',        '1.30°（相對黃道面）'],
+      ['公轉週期',        '11.86 地球年'],
+      ['自轉週期',        '9 小時 56 分（全星系最快）'],
+      ['星體直徑',        '139,820 km（地球 11 倍）'],
+      ['雲頂重力',        '24.79 m/s²（2.53 G）'],
+      ['大氣組成',        '氫 90%、氦 10%'],
+      ['已知衛星',        '95 顆以上（含伽利略衛星）'],
+    ]
+  },
+  {
+    id:'saturn', code:'SOL-06', fullCode:'SOL-06 // RINGED-GIANT', name:'土星', en:'Saturn', badgeColor:'#ebd49b',
+    radius:2.70, semiMajor:75.0, realAU:9.582, ecc:0.0565, inc:2.49, ascNode:113.7, argPeri:339.4,
+    periodYears:29.457, rot:1.9, tilt:26.73 * DEG2RAD,
+    oblate:0.90, ring:'saturn', bumpScale:0.004, rough:0.84,
+    gravLoad:'1.07 G [標準負荷]', gravLevel:'safe',
+    entrySpec:'高密度冰晶環帶 · 航行注意', entryLevel:'warn',
+    reconLog:'26.73° 自轉軸傾角使壯觀的 C/B/A 冰晶環系與卡西尼縫在公轉期間呈現明顯傾角變化。平均密度低於液態水，穿越環平面需開啟微隕石偏導護盾。',
+    stats:[
+      ['半長軸 / 偏心率', '9.582 AU / e = 0.0565'],
+      ['軌道傾角',        '2.49°（相對黃道面）'],
+      ['公轉週期',        '29.46 地球年'],
+      ['自轉週期',        '10 小時 42 分（軸傾 26.73°）'],
+      ['星體直徑',        '116,460 km（地球 9.1 倍）'],
+      ['雲頂重力',        '10.44 m/s²（1.07 G）'],
+      ['大氣組成',        '氫 96%、氦 3%'],
+      ['已知衛星',        '146 顆以上（含泰坦星）'],
+    ]
+  },
+  {
+    id:'uranus', code:'SOL-07', fullCode:'SOL-07 // ICE-GIANT', name:'天王星', en:'Uranus', badgeColor:'#8ce6ef',
+    radius:1.80, semiMajor:92.5, realAU:19.201, ecc:0.0457, inc:0.77, ascNode:74.0, argPeri:96.9,
+    periodYears:84.011, rot:-1.3, tilt:97.77 * DEG2RAD,
+    ring:'uranus', bumpScale:0.003, rough:0.78, atmo:'#8be8f2', atmoInt:0.65,
+    gravLoad:'0.89 G [標準負荷]', gravLevel:'safe',
+    entrySpec:'極端軸傾 97.8° · 深層冰幔', entryLevel:'safe',
+    reconLog:'軌道傾角僅 0.77° 極度貼近黃道面，但自轉軸傾斜 97.77° 幾乎「橫躺」在軌道上滾動公轉，連帶使其細銀色行星環與衛星系統呈垂直排列。',
+    stats:[
+      ['半長軸 / 偏心率', '19.201 AU / e = 0.0457'],
+      ['軌道傾角',        '0.77°（最貼近黃道面）'],
+      ['公轉週期',        '84.01 地球年'],
+      ['自轉週期',        '17 小時 14 分（軸傾 97.77°）'],
+      ['星體直徑',        '50,724 km（地球 4 倍）'],
+      ['雲頂重力',        '8.69 m/s²（0.89 G）'],
+      ['大氣組成',        '氫 83%、氦 15%、甲烷 2%'],
+      ['已知衛星',        '28 顆'],
+    ]
+  },
+  {
+    id:'neptune', code:'SOL-08', fullCode:'SOL-08 // SUPERSONIC-ICE', name:'海王星', en:'Neptune', badgeColor:'#4779f5',
+    radius:1.75, semiMajor:108.5, realAU:30.047, ecc:0.0113, inc:1.77, ascNode:131.8, argPeri:276.3,
+    periodYears:164.79, rot:1.4, tilt:28.32 * DEG2RAD,
+    bumpScale:0.005, rough:0.76, atmo:'#4c7dff', atmoInt:0.85,
+    gravLoad:'1.14 G [中度負荷]', gravLevel:'safe',
+    entrySpec:'2,100 km/h 超音速氣流', entryLevel:'warn',
+    reconLog:'八大行星最外側冰巨星，軌道近乎正圓（e = 0.0113），與外側冥王星形成 3:2 軌道共振。觀測到大黑斑風暴與全星系最強超音速噴射氣流。',
+    stats:[
+      ['半長軸 / 偏心率', '30.047 AU / e = 0.0113'],
+      ['軌道傾角',        '1.77°（相對黃道面）'],
+      ['公轉週期',        '164.79 地球年'],
+      ['自轉週期',        '16 小時 6 分（軸傾 28.32°）'],
+      ['星體直徑',        '49,244 km（地球 3.9 倍）'],
+      ['雲頂重力',        '11.15 m/s²（1.14 G）'],
+      ['大氣組成',        '氫 80%、氦 19%、甲烷 1.5%'],
+      ['已知衛星',        '16 顆（含海衛一）'],
+    ]
+  },
+  {
+    id:'pluto', code:'SOL-09', fullCode:'SOL-09 // DWARF-PLANET', name:'冥王星', en:'Pluto', badgeColor:'#d4b394',
+    radius:0.52, semiMajor:127.0, realAU:39.482, ecc:0.2488, inc:17.16, ascNode:110.3, argPeri:113.8,
+    periodYears:247.94, rot:-0.35, tilt:122.5 * DEG2RAD,
+    bumpScale:0.035, rough:0.9,
+    gravLoad:'0.063 G [微重力]', gravLevel:'safe',
+    entrySpec:'極度傾斜橢圓軌 · 氮冰表面', entryLevel:'safe',
+    reconLog:'古柏帶最大矮行星！擁有極端軌道傾角（17.16°）與高離心率（0.2488），近日點時甚至比海王星更靠近太陽（受 3:2 共振保護永不相撞）。表面可見心形「湯博區」氮冰冰原。',
+    stats:[
+      ['半長軸 / 偏心率', '39.482 AU / e = 0.2488（極扁橢圓）'],
+      ['軌道傾角',        '17.16°（大幅偏離黃道面）'],
+      ['公轉週期',        '247.94 地球年（與海王星 3:2 共振）'],
+      ['自轉週期',        '6.39 地球日（逆向自轉）'],
+      ['星體直徑',        '2,377 km（月球 0.68 倍）'],
+      ['表面重力',        '0.62 m/s²（0.063 G）'],
+      ['表面溫度',        '約 −229 °C（固態氮與甲烷冰）'],
+      ['已知衛星',        '5 顆（最大為冥衛一凱倫）'],
+    ]
+  }
+];
+
+/* ============================================================
+   建立行星、月球與真實 3D 克卜勒橢圓軌道
+   ============================================================ */
+const clickTargets = [];
+let earthCloudMesh = null;
+let moonAngle = 0.6;
+
+PLANET_DATA.forEach(p => {
+  const posGroup = new THREE.Group();
+  scene.add(posGroup);
+
+  const holder = new THREE.Group();
+  holder.rotation.z = p.tilt;
+  posGroup.add(holder);
+
+  const maps = buildPlanetMaps(p.id);
+  const matOpts = {
+    map: maps.map,
+    bumpMap: maps.bumpMap,
+    bumpScale: p.bumpScale,
+    roughness: p.rough,
+    metalness: 0.03
+  };
+  if (maps.roughnessMap) {
+    matOpts.roughnessMap = maps.roughnessMap;
+    matOpts.roughness = 1.0;
+  }
+
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(p.radius, 64, 64),
+    new THREE.MeshStandardMaterial(matOpts)
+  );
+  if (p.oblate) mesh.scale.set(1, p.oblate, 1);
+  holder.add(mesh);
+
+  if (p.clouds) {
+    earthCloudMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(p.radius * 1.016, 64, 64),
+      new THREE.MeshStandardMaterial({
+        map: buildEarthCloudTexture(),
+        transparent: true,
+        opacity: 0.84,
+        depthWrite: false,
+        roughness: 0.9
+      })
+    );
+    holder.add(earthCloudMesh);
+  }
+
+  if (p.atmo) {
+    const atmoMesh = createAtmosphereMesh(p.radius, p.atmo, p.atmoInt || 0.8);
+    if (p.oblate) atmoMesh.scale.set(1, p.oblate, 1);
+    holder.add(atmoMesh);
+  }
+
+  if (p.ring) {
+    const isSaturn = p.ring === 'saturn';
+    const inner = isSaturn ? p.radius * 1.32 : p.radius * 1.48;
+    const outer = isSaturn ? p.radius * 2.38 : p.radius * 1.95;
+    const rg = new THREE.RingGeometry(inner, outer, 160, 1);
+
+    const posAttr = rg.attributes.position;
+    const uvAttr  = rg.attributes.uv;
+    const v3 = new THREE.Vector3();
+    for (let i = 0; i < posAttr.count; i++) {
+      v3.fromBufferAttribute(posAttr, i);
+      const r = v3.length();
+      uvAttr.setXY(i, (r - inner) / (outer - inner), 0.5);
+    }
+
+    const ringMesh = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({
+      map: isSaturn ? makeSaturnRingTexture() : makeUranusRingTexture(),
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: isSaturn ? 0.95 : 0.72,
+      roughness: 0.85,
+      depthWrite: false
+    }));
+    ringMesh.rotation.x = -Math.PI / 2;
+    holder.add(ringMesh);
+  }
+
+  if (p.moon) {
+    const moonOrbitTilt = new THREE.Group();
+    moonOrbitTilt.rotation.z = 5.14 * DEG2RAD;
+    posGroup.add(moonOrbitTilt);
+
+    const mPts = [];
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      mPts.push(new THREE.Vector3(Math.cos(a) * MOON_BODY.orbit, 0, Math.sin(a) * MOON_BODY.orbit));
+    }
+    moonOrbitTilt.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(mPts),
+      new THREE.LineBasicMaterial({ color: 0x00d9ff, transparent: true, opacity: 0.34 })
+    ));
+
+    const moonHolder = new THREE.Group();
+    moonOrbitTilt.add(moonHolder);
+
+    const moonMaps = buildPlanetMaps('moon');
+    const moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(MOON_BODY.radius, 48, 48),
+      new THREE.MeshStandardMaterial({
+        map: moonMaps.map,
+        bumpMap: moonMaps.bumpMap,
+        bumpScale: 0.035,
+        roughness: 0.94,
+        metalness: 0.02
+      })
+    );
+    moonHolder.add(moonMesh);
+
+    const moonHit = new THREE.Mesh(
+      new THREE.SphereGeometry(1.05, 12, 12),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    moonHit.userData.planet = MOON_BODY;
+    moonHolder.add(moonHit);
+    clickTargets.push(moonHit);
+
+    MOON_BODY.holder = moonHolder;
+    MOON_BODY.mesh   = moonMesh;
+  }
+
+  const hit = new THREE.Mesh(
+    new THREE.SphereGeometry(Math.max(p.radius * 1.9, 1.65), 14, 14),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  hit.userData.planet = p;
+  holder.add(hit);
+  clickTargets.push(hit);
+
+  // 真實 3D 橢圓傾角軌道線
+  const pts = [];
+  const SEG = 240;
+  for (let i = 0; i <= SEG; i++) {
+    const E = (i / SEG) * Math.PI * 2;
+    pts.push(keplerPosition3D(p, E, new THREE.Vector3()));
+  }
+  const isPluto = p.id === 'pluto';
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({
+      color: isPluto ? 0x6b8cae : 0x1b7da8,
+      transparent: true,
+      opacity: isPluto ? 0.36 : 0.28
+    })
+  ));
+
+  p.posGroup    = posGroup;
+  p.holder      = holder;
+  p.mesh        = mesh;
+  p.meanAnomaly = Math.random() * Math.PI * 2;
+  p.eccAnomaly  = solveKepler(p.meanAnomaly, p.ecc);
+  keplerPosition3D(p, p.eccAnomaly, p.posGroup.position);
+});
+
+const sunHit = new THREE.Mesh(
+  new THREE.SphereGeometry(SUN_R * 1.25, 16, 16),
+  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+);
+sunHit.userData.planet = SUN_BODY;
+scene.add(sunHit);
+clickTargets.push(sunHit);
+SUN_BODY.holder = sunMesh;
+
+/* ============================================================
+   建立左側 UFO 空間躍遷傳送列表
+   ============================================================ */
+const ALL_BODIES = [
+  SUN_BODY,
+  PLANET_DATA[0], // 水星
+  PLANET_DATA[1], // 金星
+  PLANET_DATA[2], // 地球
+  MOON_BODY,      // 月球
+  PLANET_DATA[3], // 火星
+  PLANET_DATA[4], // 木星
+  PLANET_DATA[5], // 土星
+  PLANET_DATA[6], // 天王星
+  PLANET_DATA[7], // 海王星
+  PLANET_DATA[8], // 冥王星
+];
+
+const warpListEl = document.getElementById('warpList');
+const overviewBtn = document.getElementById('overviewBtn');
+const warpButtons = new Map();
+
+ALL_BODIES.forEach(body => {
+  const btn = document.createElement('button');
+  btn.className = 'warpItem' + (body.isSub ? ' subSat' : '');
+  btn.innerHTML = `
+    <span class="warpLeft">
+      <span class="warpDot" style="background:${body.badgeColor};box-shadow:0 0 8px ${body.badgeColor};"></span>
+      <span>${body.isSub ? '└ ' : ''}${body.name}</span>
+    </span>
+    <span class="warpCode mono">${body.code}</span>
+  `;
+  btn.addEventListener('click', () => {
+    setFocus(body);
+    showPanel(body);
+  });
+  warpListEl.appendChild(btn);
+  warpButtons.set(body, btn);
+});
+
+function syncWarpActiveState() {
+  warpButtons.forEach((btn, body) => {
+    btn.classList.toggle('active', focused === body);
+  });
+}
+
+function resetToSolarOverview() {
+  focused = null;
+  solarDist = SOLAR_DIST_BASE;
+  solarYaw = 0.18;
+  solarPitch = 0.46;
+  hidePanel();
+  syncWarpActiveState();
+}
+
+overviewBtn.addEventListener('click', resetToSolarOverview);
+
+/* ============================================================
+   右上角時空控制互動（定格 & 時間速率）
+   ============================================================ */
+const freezeBtn   = document.getElementById('freezeBtn');
+const freezeText  = document.getElementById('freezeText');
+const speedSlider = document.getElementById('speedSlider');
+const speedVal    = document.getElementById('speedVal');
+
+function updateChronoUI() {
+  if (isFrozen) {
+    freezeBtn.classList.add('frozen');
+    freezeText.textContent = '已定格';
+    speedVal.classList.add('frozen');
+    speedVal.textContent = '0.0x';
+  } else {
+    freezeBtn.classList.remove('frozen');
+    freezeText.textContent = '定格';
+    speedVal.classList.remove('frozen');
+    speedVal.textContent = timeScale.toFixed(1) + 'x';
+  }
+}
+
+function toggleFreeze() {
+  isFrozen = !isFrozen;
+  updateChronoUI();
+}
+
+freezeBtn.addEventListener('click', toggleFreeze);
+
+speedSlider.addEventListener('input', e => {
+  timeScale = parseFloat(e.target.value);
+  if (isFrozen) isFrozen = false;
+  updateChronoUI();
+});
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && document.activeElement !== speedSlider) {
+    e.preventDefault();
+    toggleFreeze();
+  } else if (e.code === 'Escape' && focused) {
+    focused = null;
+    hidePanel();
+    syncWarpActiveState();
+  }
+});
+
+/* ============================================================
+   相機控制
+   ============================================================ */
+let focused = null;
+const camOffsetSmooth = new THREE.Vector3();
+const lookSmooth      = new THREE.Vector3(0, 0, 0);
+const _tmpPos         = new THREE.Vector3();
+const _tmpDir         = new THREE.Vector3();
+const _solarTarget    = new THREE.Vector3();
+const ORIGIN          = new THREE.Vector3(0, 0, 0);
+
+function bodyWorldPos(body, out) {
+  if (body.isSun) return out.set(0, 0, 0);
+  return body.holder.getWorldPosition(out);
+}
+
+function setFocus(body) {
+  focused = body;
+  focusYawOffset = 0;
+  focusPitchOffset = 0;
+  bodyWorldPos(body, _tmpPos);
+  camOffsetSmooth.copy(camera.position).sub(_tmpPos);
+  if (camOffsetSmooth.length() < 0.5) {
+    camOffsetSmooth.set(0.4, 0.5, 1).normalize().multiplyScalar(30);
+  }
+  syncWarpActiveState();
+}
+
+function updateCamera(dt) {
+  const k = 1 - Math.exp(-6.2 * dt);
+
+  if (focused) {
+    bodyWorldPos(focused, _tmpPos);
+
+    let dist;
+    if (focused.isSun) {
+      dist = focused.radius * 3.4;
+    } else if (focused.isMoon) {
+      dist = focused.radius * 6.5 + 1.4;
+    } else if (focused.moon) {
+      dist = focused.radius * 5.6 + 3.4;
+    } else if (focused.ring === 'saturn') {
+      dist = focused.radius * 5.4 + 3.2;
+    } else {
+      dist = focused.radius * 4.5 + 2.8;
+    }
+
+    if (focused.isSun) {
+      const yaw = 0.5 + focusYawOffset;
+      const pitch = Math.max(-1.1, Math.min(1.1, 0.4 + focusPitchOffset));
+      _tmpDir.set(
+        Math.cos(pitch) * Math.sin(yaw),
+        Math.sin(pitch),
+        Math.cos(pitch) * Math.cos(yaw)
+      ).normalize();
+    } else {
+      const baseAngle = Math.atan2(_tmpPos.x, _tmpPos.z) + focusYawOffset;
+      const pitch = Math.max(-1.15, Math.min(1.15, 0.36 + focusPitchOffset));
+      _tmpDir.set(
+        Math.cos(pitch) * Math.sin(baseAngle),
+        Math.sin(pitch),
+        Math.cos(pitch) * Math.cos(baseAngle)
+      ).normalize();
+    }
+
+    const desired = _tmpDir.clone().multiplyScalar(dist);
+    camOffsetSmooth.lerp(desired, k);
+    camera.position.copy(_tmpPos).add(camOffsetSmooth);
+
+    lookSmooth.lerp(_tmpPos, k);
+    camera.lookAt(lookSmooth);
+
+  } else {
+    _solarTarget.set(
+      Math.cos(solarPitch) * Math.sin(solarYaw),
+      Math.sin(solarPitch),
+      Math.cos(solarPitch) * Math.cos(solarYaw)
+    ).multiplyScalar(solarDist);
+
+    camera.position.lerp(_solarTarget, k);
+    lookSmooth.lerp(ORIGIN, k);
+    camera.lookAt(lookSmooth);
+  }
+}
+
+/* ============================================================
+   滾輪縮放（僅太陽系視角）
+   ============================================================ */
+window.addEventListener('wheel', e => {
+  if (focused) return;
+  e.preventDefault();
+
+  let d = e.deltaY;
+  if (e.deltaMode === 1)      d *= 16;
+  else if (e.deltaMode === 2) d *= 100;
+
+  solarDist *= Math.exp(d * 0.0012);
+  solarDist = Math.min(SOLAR_DIST_MAX, Math.max(SOLAR_DIST_MIN, solarDist));
+}, { passive: false });
+
+/* ============================================================
+   UFO 戰術 UI 渲染與即時克卜勒遙測更新
+   ============================================================ */
+const raycaster   = new THREE.Raycaster();
+const ndc         = new THREE.Vector2();
+const panel       = document.getElementById('panel');
+const pCode       = document.getElementById('pCode');
+const pName       = document.getElementById('pName');
+const pEn         = document.getElementById('pEn');
+const pData       = document.getElementById('pData');
+const pLog        = document.getElementById('pLog');
+const tacGravBox  = document.getElementById('tacGravBox');
+const tacGrav     = document.getElementById('tacGrav');
+const tacEntryBox = document.getElementById('tacEntryBox');
+const tacEntry    = document.getElementById('tacEntry');
+const liveCoord   = document.getElementById('liveCoord');
+const liveDist    = document.getElementById('liveDist');
+const livePhase   = document.getElementById('livePhase');
+const hint        = document.getElementById('hint');
+const backBtn     = document.getElementById('backBtn');
+
+function pickAt(clientX, clientY) {
+  ndc.x =  (clientX / innerWidth)  * 2 - 1;
+  ndc.y = -(clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(clickTargets, false);
+  if (!hits.length) return null;
+  const moonHit = hits.find(h => h.object.userData.planet.isMoon);
+  return moonHit ? moonHit.object.userData.planet : hits[0].object.userData.planet;
+}
+
+function updateLiveTelemetry() {
+  if (!focused) return;
+  bodyWorldPos(focused, _tmpPos);
+  const sx = (_tmpPos.x >= 0 ? '+' : '') + _tmpPos.x.toFixed(0);
+  const sy = (_tmpPos.y >= 0 ? '+' : '') + _tmpPos.y.toFixed(1);
+  const sz = (_tmpPos.z >= 0 ? '+' : '') + _tmpPos.z.toFixed(0);
+  liveCoord.textContent = `${sx}/${sy}/${sz}`;
+
+  if (focused.isSun) {
+    liveDist.textContent  = '0.000 AU';
+    livePhase.textContent = 'CORE 0.0°';
+  } else if (focused.isMoon) {
+    const earth = PLANET_DATA[2];
+    const rAU = earth.realAU * (1.0 - earth.ecc * Math.cos(earth.eccAnomaly));
+    liveDist.textContent  = rAU.toFixed(3) + ' AU';
+    const deg = (((moonAngle * 180 / Math.PI) % 360) + 360) % 360;
+    livePhase.textContent = deg.toFixed(1).padStart(5, '0') + '°';
+  } else {
+    // 真實瞬時日心距 r = a * (1 - e * cos(E))
+    const rAU = focused.realAU * (1.0 - focused.ecc * Math.cos(focused.eccAnomaly));
+    liveDist.textContent  = rAU.toFixed(3) + ' AU';
+    const trueDeg = getTrueAnomalyDeg(focused.eccAnomaly, focused.ecc);
+    livePhase.textContent = trueDeg.toFixed(1).padStart(5, '0') + '°';
+  }
+}
+
+function showPanel(body) {
+  pCode.textContent = body.fullCode;
+  pName.textContent = body.name;
+  pEn.textContent   = body.en;
+  pLog.textContent  = body.reconLog;
+
+  tacGrav.textContent = body.gravLoad;
+  tacGravBox.className = 'tacItem ' + (body.gravLevel || '');
+
+  tacEntry.textContent = body.entrySpec;
+  tacEntryBox.className = 'tacItem ' + (body.entryLevel || '');
+
+  pData.innerHTML = body.stats.map(([k, v]) => {
+    return `<div class="stat"><span class="k">${k}</span><span class="v mono">${v}</span></div>`;
+  }).join('');
+
+  updateLiveTelemetry();
+  panel.classList.add('open');
+  hint.style.opacity = '0';
+}
+
+function hidePanel() {
+  panel.classList.remove('open');
+  hint.style.opacity = '1';
+}
+
+backBtn.addEventListener('click', () => {
+  focused = null;
+  hidePanel();
+  syncWarpActiveState();
+});
+
+let pointerStart = null;
+let lastPointer  = null;
+let isDragging   = false;
+
+window.addEventListener('pointerdown', e => {
+  if (e.target !== renderer.domElement) { pointerStart = null; return; }
+  pointerStart = { x: e.clientX, y: e.clientY };
+  lastPointer  = { x: e.clientX, y: e.clientY };
+  isDragging   = false;
+});
+
+window.addEventListener('pointermove', e => {
+  if (pointerStart && lastPointer) {
+    const dx = e.clientX - lastPointer.x;
+    const dy = e.clientY - lastPointer.y;
+    if (Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 6) {
+      isDragging = true;
+      renderer.domElement.style.cursor = 'grabbing';
+    }
+    if (isDragging) {
+      if (focused) {
+        focusYawOffset   -= dx * 0.0065;
+        focusPitchOffset  = Math.max(-1.1, Math.min(1.1, focusPitchOffset + dy * 0.0065));
+      } else {
+        solarYaw  -= dx * 0.0055;
+        solarPitch = Math.max(0.08, Math.min(1.45, solarPitch + dy * 0.0055));
+      }
+    }
+    lastPointer = { x: e.clientX, y: e.clientY };
+    return;
+  }
+
+  if (e.target !== renderer.domElement) return;
+  const body = pickAt(e.clientX, e.clientY);
+  renderer.domElement.style.cursor = body ? 'pointer' : 'grab';
+});
+
+window.addEventListener('pointerup', e => {
+  if (!pointerStart) return;
+  const wasDrag = isDragging;
+  pointerStart = null;
+  lastPointer  = null;
+  isDragging   = false;
+  renderer.domElement.style.cursor = 'grab';
+
+  if (wasDrag || e.target !== renderer.domElement) return;
+
+  const body = pickAt(e.clientX, e.clientY);
+  if (body) {
+    setFocus(body);
+    showPanel(body);
+  }
+});
+
+/* ============================================================
+   動畫循環（真實克卜勒角速度推進）
+   ============================================================ */
+const clock = new THREE.Clock();
+// 基準公轉速率：地球 1 年約 22 秒（1.0x 速率下），其餘行星嚴格依克卜勒第三定律 T ∝ a^1.5 運轉
+const BASE_EARTH_OMEGA = (Math.PI * 2) / 22.0;
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const rawDt = Math.min(clock.getDelta(), 0.05);
+  const simDt = isFrozen ? 0 : rawDt * timeScale;
+
+  if (simDt > 0) {
+    for (const p of PLANET_DATA) {
+      const meanMotion = BASE_EARTH_OMEGA / p.periodYears;
+      p.meanAnomaly = (p.meanAnomaly + meanMotion * simDt) % (Math.PI * 2);
+      p.eccAnomaly  = solveKepler(p.meanAnomaly, p.ecc);
+      keplerPosition3D(p, p.eccAnomaly, p.posGroup.position);
+
+      p.mesh.rotation.y += p.rot * simDt;
+    }
+
+    if (earthCloudMesh) {
+      earthCloudMesh.rotation.y += 1.25 * simDt;
+    }
+
+    if (MOON_BODY.holder) {
+      moonAngle += MOON_BODY.speed * simDt;
+      MOON_BODY.holder.position.set(
+        Math.cos(moonAngle) * MOON_BODY.orbit,
+        0,
+        Math.sin(moonAngle) * MOON_BODY.orbit
+      );
+      MOON_BODY.mesh.rotation.y = -moonAngle;
+    }
+
+    sunMesh.rotation.y += 0.05 * simDt;
+  }
+
+  glow.position.copy(sunMesh.position);
+
+  updateCamera(rawDt);
+  updateLiveTelemetry();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+/* ============================================================
+   視窗尺寸變化
+   ============================================================ */
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
